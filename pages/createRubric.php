@@ -15,11 +15,6 @@ $js = array(
     "https://cdn.ckeditor.com/ckeditor5/31.1.0/classic/ckeditor.js"
 );
 
-$message = '';
-if (isset($_GET['msg']) && $_GET['msg'] === 'saved') {
-    $message = 'Rubric saved successfully!';
-}
-
 $rubricsDao = new RubricsDao($dbConn, $logger);
 $evaluationsDao = new EvaluationsDao($dbConn, $logger);
 
@@ -29,6 +24,16 @@ $evaluationsDao = new EvaluationsDao($dbConn, $logger);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $rubricId = $_POST['rubricId'] ?? null;
+    
+    if ($action === 'delete' && $rubricId) {
+        // Double check it's not locked before deleting
+        if (!$evaluationsDao->isRubricInUse($rubricId)) {
+            $rubricsDao->deleteRubric($rubricId);
+            header("Location: ?msg=deleted");
+            exit;
+        }
+    }
+    
     $rubricName = $_POST['rubricName'] ?? 'Untitled Rubric';
     
     if (in_array($action, ['create', 'update', 'copy'])) {
@@ -322,12 +327,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
                 </button>
             </div>
             <?php endif; ?>
-        </div>
-
-        <!-- Success message banner -->
-        <?php if (!empty($message)): ?>
-            <div class="alert alert-success"><?php echo htmlspecialchars($message); ?></div>
-        <?php endif; ?>
+            </div>
 
         <!-- ============================================== -->
         <!-- LOCKED RUBRIC WARNING (shown above the form)   -->
@@ -483,9 +483,13 @@ include_once PUBLIC_FILES . '/modules/header.php';
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 <?php else: ?>
-                                    <button onclick="deleteRubric('<?php echo htmlspecialchars($row['id']); ?>')" class="btn btn-sm btn-outline-danger">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
+                                    <form method="POST" class="m-0 d-inline-block" onsubmit="return confirm('Are you sure you want to delete this rubric? This will also delete all of its items and options. This action cannot be undone.');">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="rubricId" value="<?php echo htmlspecialchars($row['id']); ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -639,28 +643,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
 
     window.addEventListener("DOMContentLoaded", initializeCKEditors);
 
-    // =============================================
-    // Delete Rubric via API
-    // (follows the same pattern as deleteEvaluation
-    //  in viewReviews and onDeleteFaqClick in createFaq)
-    // =============================================
-    function deleteRubric(rubricId) {
-        if (!confirm('Are you sure you want to delete this rubric? This will also delete all of its items and options. This action cannot be undone.')) {
-            return;
-        }
-
-        api.post('/rubrics.php', {
-            action: 'deleteRubric',
-            rubricId: rubricId
-        })
-        .then(res => {
-            snackbar(res.message, 'success');
-            setTimeout(() => { window.location.reload(); }, 1000);
-        })
-        .catch(err => {
-            snackbar(err.message || 'Failed to delete rubric', 'error');
-        });
-    }
+    // Handle dynamic option removal logic, etc.
 </script>
 
 <?php include_once PUBLIC_FILES . '/modules/footer.php'; ?>
