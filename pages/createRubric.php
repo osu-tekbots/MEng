@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Double check it's not locked before deleting
         if (!$evaluationsDao->isRubricInUse($rubricId)) {
             $rubricsDao->deleteRubric($rubricId);
-            header("Location: ?msg=deleted");
+            header("Location: createRubric.php");
             exit;
         }
     }
@@ -143,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Redirect to edit mode of the new/updated rubric to prevent POST resubmissions on refresh
-        header("Location: ?rubricId=" . $targetRubricId . "&msg=saved");
+        header("Location: createRubric.php");
         exit;
     }
 }
@@ -440,8 +440,9 @@ include_once PUBLIC_FILES . '/modules/header.php';
 
         <!-- ============================================== -->
         <!-- ALL RUBRICS TABLE (DataTable)                  -->
-        <!-- ============================================== -->
-        <div class="card shadow-sm mb-4">
+        <!-- Currently not displayed if a specific rubric is engaged -->
+        
+        <div class="card shadow-sm mb-4 <?php echo ($isEditMode || $selectedRubric) ? 'd-none' : ''; ?>">
             <div class="card-header bg-light">
                 <h5 class="mb-0">All Rubrics</h5>
             </div>
