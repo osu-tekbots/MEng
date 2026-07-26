@@ -67,7 +67,11 @@ class EvaluationActionHandler extends ActionHandler {
             foreach ($reviewerIds as $reviewerId) {
                 try {
                     $newEval = $this->evaluationsDao->createEvaluation($studentId, $reviewerId, $uploadId, $rubricId);
-                    $count++;
+                    if ($newEval) {
+                        $count++;
+                    } else {
+                        $errors[] = "Could not create evaluation (Student: $studentId, Reviewer: $reviewerId).";
+                    }
                 } catch (\Exception $e) {
                     $errors[] = "DB Error (Student: $studentId, Reviewer: $reviewerId): " . $e->getMessage();
                 }

@@ -73,16 +73,6 @@ include_once PUBLIC_FILES . '/modules/header.php';
         background-color: #f1f1f1;
     }
 
-    /* Select button styles */
-    .btn-select-upload {
-        min-width: 80px;
-    }
-    .btn-select-upload.selected {
-        background-color: #28a745;
-        border-color: #28a745;
-        color: #fff;
-    }
-
     /* --- Rubric Dropdown Styling --- */
     #rubrics {
         appearance: none !important;
@@ -131,7 +121,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
         <div class="row mb-4">
             <div class="col">
                 <h2>Assign Reviews</h2>
-                <p class="text-muted">Select an upload below to assign for review.</p>
+                <p class="text-muted">Select one or more uploads below to assign for review.</p>
             </div>
         </div>
 
@@ -168,10 +158,13 @@ include_once PUBLIC_FILES . '/modules/header.php';
                 <table id="uploadsTable" class="table table-striped table-hover table-bordered w-100">
                     <thead class="thead-light">
                         <tr>
+                            <th scope="col" class="text-center" style="width: 100px;">
+                                <input type="checkbox" id="selectAllUploads" class="form-check-input align-middle" title="Select all uploads currently shown">
+                                <span class="align-middle ms-1">Select</span>
+                            </th>
                             <th scope="col">Document Type</th>
                             <th scope="col">Date Uploaded</th>
                             <th scope="col">Student Name</th>
-                            <th scope="col" class="text-center" style="width: 100px;">Select</th>
                         </tr>
                     </thead>
                     <tbody id="uploadsTableBody">
@@ -200,15 +193,15 @@ include_once PUBLIC_FILES . '/modules/header.php';
                                 // Student Name
                                 $studentName = $userMap[$userId];
 
-                                // Row classes for assigned styling / filtering
-                                $rowClass = $isAssigned ? 'assigned-upload d-none' : '';
-                                $statusBadge = $isAssigned ? ' <span class="badge bg-primary ml-2">Assigned</span>' : '';
+                                // Row class drives both the assigned styling and the DataTables status filter
+                                $rowClass = $isAssigned ? 'assigned-upload' : '';
+                                $statusBadge = $isAssigned ? ' <span class="badge bg-primary ms-2">Assigned</span>' : '';
 
                                 echo '<tr class="' . $rowClass . '">';
+                                echo '<td class="text-center"><input type="checkbox" class="form-check-input upload-select" data-upload-id="' . $uploadId . '"></td>';
                                 echo '<td>' . $docTypeName . $statusBadge . '</td>';
                                 echo '<td>' . $dateDisplay . '</td>';
                                 echo '<td class="font-weight-bold">' . $studentName . '</td>';
-                                echo '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-primary btn-select-upload" data-upload-id="' . $uploadId . '">Select</button></td>';
                                 echo '</tr>';
                             }
                         ?>
@@ -226,7 +219,9 @@ include_once PUBLIC_FILES . '/modules/header.php';
         <div class="row align-items-center">
             <div class="col-lg-2">
                 <h5 class="mb-0 text-primary">Assigning</h5>
-                <span id="selectionCount" class="text-muted small font-weight-bold">1 Upload Selected</span>
+                <span id="selectionCount" class="text-muted small font-weight-bold">0 Uploads Selected</span>
+                <br>
+                <a href="#" id="clearSelection" class="small">Clear selection</a>
             </div>
             <div class="col-lg-4 position-relative">
                 <label for="reviewers" class="text-muted small text-uppercase font-weight-bold mb-1">Reviewers</label>
@@ -268,25 +263,25 @@ include_once PUBLIC_FILES . '/modules/header.php';
         window.location.href = window.location.pathname + url;
     }
 
-    function updateUploadVisibility() {
-        const showAll = document.getElementById('filterStatus').value === 'all';
-        const assignedRows = document.querySelectorAll('.assigned-upload');
-        assignedRows.forEach(row => {
-            if (showAll) row.classList.remove('d-none');
-            else row.classList.add('d-none');
-        });
-    }
-
     // Initialize DataTable
     let table = new DataTable('#uploadsTable', {
         columns: [
-            { data: 'docType' },      // 0 - Document Type
-            { data: 'dateUploaded' },  // 1 - Date Uploaded
-            { data: 'studentName' },   // 2 - Student Name
-            { orderable: false, searchable: false } // 3 - Select
+            { orderable: false, searchable: false }, // 0 - Select
+            { data: 'docType' },      // 1 - Document Type
+            { data: 'dateUploaded' },  // 2 - Date Uploaded
+            { data: 'studentName' },   // 3 - Student Name
         ],
-        order: [[2, 'asc']]
+        order: [[3, 'asc']]
     });
+
+    // Hide already-assigned uploads unless the status filter asks for them. Done as a DataTables
+    // search plugin (rather than toggling d-none) so paging and row counts stay accurate.
+    DataTable.ext.search.push(function(settings, data, dataIndex) {
+        if (settings.nTable.id !== 'uploadsTable') return true;
+        if (document.getElementById('filterStatus').value === 'all') return true;
+        return !table.row(dataIndex).node().classList.contains('assigned-upload');
+    });
+    table.draw();
 
     if(typeof MultiSelect !== 'undefined') {
         document.querySelectorAll('[data-multi-select]').forEach(select => {
@@ -294,61 +289,106 @@ include_once PUBLIC_FILES . '/modules/header.php';
         });
     }
 
-    function updateActionBarVisibility() {
-        const selected = document.querySelector('.btn-select-upload.selected');
-        const actionBar = document.getElementById('assignmentActionBar');
+    // Upload IDs are tracked here rather than read off the DOM, since DataTables detaches the
+    // rows that aren't on the current page and a selection must survive paging and searching.
+    const selectedUploadIds = new Set();
 
-        if (selected) {
-            actionBar.classList.remove('d-none');
-        } else {
-            actionBar.classList.add('d-none');
-        }
+    /** Checkboxes for every row matching the current filters, across all pages. */
+    function visibleCheckboxes() {
+        return table.rows({ search: 'applied' }).nodes().toArray()
+            .map(row => row.querySelector('.upload-select'))
+            .filter(checkbox => checkbox);
     }
 
-    document.getElementById('uploadsTableBody').addEventListener('click', function(e) {
-        const btn = e.target.closest('.btn-select-upload');
-        if (!btn) return;
+    function updateUploadVisibility() {
+        table.draw();
+        // Anything that just got filtered out shouldn't stay silently selected
+        const visibleIds = new Set(visibleCheckboxes().map(checkbox => checkbox.dataset.uploadId));
+        selectedUploadIds.forEach(id => {
+            if (!visibleIds.has(id)) selectedUploadIds.delete(id);
+        });
+        syncCheckboxes();
+        updateActionBar();
+    }
 
-        // Deselect any previously selected button
-        const prev = document.querySelector('.btn-select-upload.selected');
-        if (prev && prev !== btn) {
-            prev.classList.remove('selected', 'btn-success');
-            prev.classList.add('btn-outline-primary');
-            prev.textContent = 'Select';
-        }
+    /** Pushes the tracked selection back onto the checkboxes (needed after every redraw). */
+    function syncCheckboxes() {
+        table.rows().nodes().toArray().forEach(row => {
+            const checkbox = row.querySelector('.upload-select');
+            if (checkbox) checkbox.checked = selectedUploadIds.has(checkbox.dataset.uploadId);
+        });
+        updateSelectAllState();
+    }
 
-        // Toggle current button
-        if (btn.classList.contains('selected')) {
-            btn.classList.remove('selected', 'btn-success');
-            btn.classList.add('btn-outline-primary');
-            btn.textContent = 'Select';
-        } else {
-            btn.classList.add('selected', 'btn-success');
-            btn.classList.remove('btn-outline-primary');
-            btn.textContent = 'Selected';
-        }
+    function updateSelectAllState() {
+        const checkboxes = visibleCheckboxes();
+        const checkedCount = checkboxes.filter(checkbox => checkbox.checked).length;
+        const selectAll = document.getElementById('selectAllUploads');
 
-        updateActionBarVisibility();
+        selectAll.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+    }
+
+    function updateActionBar() {
+        const count = selectedUploadIds.size;
+        const actionBar = document.getElementById('assignmentActionBar');
+
+        actionBar.classList.toggle('d-none', count === 0);
+        document.getElementById('selectionCount').innerText =
+            count + (count === 1 ? ' Upload Selected' : ' Uploads Selected');
+    }
+
+    // Delegated on the table (not the tbody) so it survives DataTables redraws
+    document.getElementById('uploadsTable').addEventListener('change', function(e) {
+        const checkbox = e.target.closest('.upload-select');
+        if (!checkbox) return;
+
+        if (checkbox.checked) selectedUploadIds.add(checkbox.dataset.uploadId);
+        else selectedUploadIds.delete(checkbox.dataset.uploadId);
+
+        updateSelectAllState();
+        updateActionBar();
     });
+
+    document.getElementById('selectAllUploads').addEventListener('change', function(e) {
+        const shouldSelect = e.target.checked;
+        visibleCheckboxes().forEach(checkbox => {
+            checkbox.checked = shouldSelect;
+            if (shouldSelect) selectedUploadIds.add(checkbox.dataset.uploadId);
+            else selectedUploadIds.delete(checkbox.dataset.uploadId);
+        });
+
+        updateSelectAllState();
+        updateActionBar();
+    });
+
+    document.getElementById('clearSelection').addEventListener('click', function(e) {
+        e.preventDefault();
+        selectedUploadIds.clear();
+        syncCheckboxes();
+        updateActionBar();
+    });
+
+    // Re-apply the selection to whichever rows are now on screen
+    table.on('draw', syncCheckboxes);
+
+    updateActionBar();
 
     document.getElementById('btnAssign').addEventListener('click', () => {
         const btn = document.getElementById('btnAssign');
-        
-        const selectedBtn = document.querySelector('.btn-select-upload.selected');
-        const selectedUploads = selectedBtn ? [selectedBtn.dataset.uploadId] : [];
-        
-        let reviewerInputs = document.querySelectorAll('input[name="reviewers[]"]');
-        if (reviewerInputs.length === 0) {
-            reviewerInputs = document.querySelectorAll('input[name="reviewers"]');
-        }
+
+        const selectedUploads = Array.from(selectedUploadIds);
+
+        // MultiSelect replaces the <select> with a div of hidden inputs named "reviewers[]"
+        const reviewerInputs = document.querySelectorAll('#reviewers input[name="reviewers[]"]');
         const selectedReviewers = Array.from(reviewerInputs).map(input => input.value);
 
         const rubricSelect = document.getElementById('rubrics');
         const selectedRubric = rubricSelect ? rubricSelect.value : null;
 
         if (selectedUploads.length === 0) {
-            if (typeof snackbar === 'function') snackbar('Please select an upload.', 'error');
-            else alert('Please select an upload.');
+            if (typeof snackbar === 'function') snackbar('Please select at least one upload.', 'error');
+            else alert('Please select at least one upload.');
             return;
         }
         if (selectedReviewers.length === 0) {

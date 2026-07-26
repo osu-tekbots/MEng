@@ -574,35 +574,49 @@ class EvaluationsDao {
      * 
      */
     public function createEvaluation($studentId, $reviewerId, $uploadId, $rubricId) {
-        // 1. Generate a random 8-character ID
+        // 1. Resolve the pending status flag before writing anything. Without it there is nothing
+        // to attach to the new evaluation, so there is no point inserting the evaluation at all.
+        $evaluationFlag = $this->getStatusEvaluationFlagByArrangement(1); // 1 corresponds to "Pending" status flag
+        if (!$evaluationFlag) {
+            $this->logError('No status flag found for arrangement: 1');
+            return false;
+        }
+
+        // 2. Generate a random 8-character ID
         $id = bin2hex(random_bytes(4));
 
-        // 2. Get current date and time
+        // 3. Get current date and time
         $dateCreated = date('Y-m-d H:i:s');
 
-        // 3. Instantiate the Model
+        // 4. Instantiate the Model
         $evaluation = new Evaluation($id);
         $evaluation->setFkStudentId($studentId)
                     ->setFkReviewerId($reviewerId)
                     ->setFkUploadId($uploadId)
                     ->setDateCreated($dateCreated)
-                    ->setFkRubricId($rubricId);
+                    ->setFkRubricId($rubricId)
+                    ->setEvaluationFlags([$evaluationFlag]);
 
-        $evaluationFlag = $this->getStatusEvaluationFlagByArrangement(1); // 1 corresponds to "Pending" status flag
-        if ($evaluationFlag) {
-            $evaluation->setEvaluationFlags([$evaluationFlag]);
-        } else {
-            $this->logError('No status flag found for arrangement: 1');
-        }
+        // 5. Persist the evaluation and its status flag together. An evaluation with no status flag
+        // reads as 'Unknown' wherever it is displayed and is skipped by the status filters, so a
+        // half-written pair is worse than no evaluation at all.
+        $this->conn->startTransaction();
+        try {
+            $this->addNewEvaluation($evaluation);
 
-        // 4. Persist to Database
-        if ($this->addNewEvaluation($evaluation)) {
-            if($this->addEvaluationFlagToEvaluation($id, $evaluationFlag->getId())) {
-                return $evaluation;
+            if (!$this->addEvaluationFlagToEvaluation($id, $evaluationFlag->getId())) {
+                throw new \Exception("Failed to assign the pending status flag to evaluation $id");
             }
-        }
 
-        return false;
+            $this->conn->commit();
+
+            return $evaluation;
+        } catch (\Exception $e) {
+            $this->conn->rollback();
+
+            // Rethrown rather than swallowed so the caller can report why the assignment failed
+            throw $e;
+        }
     }
 
     /*
