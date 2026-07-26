@@ -480,9 +480,11 @@ include_once PUBLIC_FILES . '/modules/header.php';
                             <td class="text-center">
                                 <?php if ($row['inUse']): ?>
                                     <!-- Disabled: rubric is in use by an evaluation -->
-                                    <button class="btn btn-sm btn-outline-danger" disabled title="Cannot delete a rubric that is in use">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
+                                    <div title="Cannot delete a rubric that is in use">
+                                        <button class="btn btn-sm btn-outline-danger" disabled>
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
                                 <?php else: ?>
                                     <form method="POST" class="m-0 d-inline-block" onsubmit="return confirm('Are you sure you want to delete this rubric? This will also delete all of its items and options. This action cannot be undone.');">
                                         <input type="hidden" name="action" value="delete">
