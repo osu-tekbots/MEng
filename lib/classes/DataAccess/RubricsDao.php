@@ -139,7 +139,31 @@ class RubricsDao {
         return null;
     }
 
-    //public function deleteRubric($id), todo
+    /**
+     * Deletes a Rubric and all of its child items and options.
+     * Cascades: deleteRubric -> deleteRubricItem -> deleteRubricItemOption
+     *
+     * @param int $id The rubric ID to delete.
+     * @return bool True on success, false on failure.
+     */
+    public function deleteRubric($id) {
+        try {
+            // 1. Delete all child items (each item cascades to its options)
+            $items = $this->getRubricItems($id) ?: [];
+            foreach ($items as $item) {
+                $this->deleteRubricItem($item->getId());
+            }
+
+            // 2. Delete the rubric row itself
+            $sql = 'DELETE FROM Rubrics WHERE id = :id';
+            $params = [':id' => $id];
+            $this->conn->execute($sql, $params);
+            return true;
+        } catch (\Exception $e) {
+            $this->logError('Failed to delete rubric: ' . $e->getMessage());
+            return false;
+        }
+    }
 
     ////////////////////////////////
     /// Rubric  item functions
@@ -247,18 +271,27 @@ class RubricsDao {
     }
 
     /**
-     * Deletes a RubricItem by id.
-     * @param int $id
+     * Deletes a RubricItem and all of its child options.
+     * Cascades: deleteRubricItem -> deleteRubricItemOption
+     *
+     * @param int $id The rubric item ID to delete.
      * @return bool
      */
     public function deleteRubricItem($id) {
         try {
+            // 1. Delete all child options for this item first
+            $options = $this->getRubricItemOptionsByItemId($id) ?: [];
+            foreach ($options as $opt) {
+                $this->deleteRubricItemOption($opt->getId());
+            }
+
+            // 2. Delete the item row itself
             $sql = 'DELETE FROM Rubric_items WHERE id = :id';
             $params = [':id' => $id];
             $this->conn->execute($sql, $params);
             return true;
         } catch (\Exception $e) {
-            $this->logError('Failed to delete rubric  item: ' . $e->getMessage());
+            $this->logError('Failed to delete rubric item: ' . $e->getMessage());
             return false;
         }
     }

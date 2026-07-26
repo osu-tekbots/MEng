@@ -276,104 +276,229 @@ if ($selectedRubric){
     }
 }
     
-$rubricSelectorHTML = '
-    <form method="GET" class="mb-4">
-        <label for="rubricId" class="form-label">Select Rubric to Edit or Copy:</label>
-        <select name="rubricId" id="rubricId" class="form-select" onchange="this.form.submit()">
-            <option value="">-- Create New Rubric --</option>';
-            foreach ($rubrics as $r){
-                $selected = ($rubricId == $r->getId()) ? 'selected' : '';
-                $rubricSelectorHTML .= '<option value="'.$r->getId().'" '.$selected.'>'. htmlspecialchars($r->getName()).'</option>';
-            }
-$rubricSelectorHTML .= '</select>
-    </form>
-';
+// ==========================================================
+// 3. BUILD TABLE DATA (pre-compute per-rubric metadata)
+// ==========================================================
+$rubricTableRows = [];
+foreach ($rubrics as $r) {
+    $itemCount = is_array($r->getItems()) ? count($r->getItems()) : 0;
+    $inUse     = $evaluationsDao->isRubricInUse($r->getId());
+    $lastMod   = $r->getLastModified()
+                 ? date('m/d/Y g:i A', strtotime($r->getLastModified()))
+                 : 'N/A';
+
+    $rubricTableRows[] = [
+        'id'        => $r->getId(),
+        'name'      => $r->getName(),
+        'itemCount' => $itemCount,
+        'lastMod'   => $lastMod,
+        'inUse'     => $inUse,
+    ];
+}
+
+// Determine if we are in "edit mode" (rubricId is set in the URL)
+$isEditMode = ($selectedRubric !== null);
+
 
 include_once PUBLIC_FILES . '/modules/header.php';
 ?>
 
-<div class="container mt-4">
-    <h2>Rubric Management</h2>
-    <?php if (!empty($message)): ?>
-        <div class="alert alert-success"><?php echo htmlspecialchars($message); ?></div>
-    <?php endif; ?>
-    
-    <?php echo $rubricSelectorHTML; ?>
+<div class="container-fluid">
+    <div class="container mt-5 mb-5">
 
-    <form method="POST" class="mb-5" id="rubricForm">
-        <input type="hidden" name="action" value="<?php echo $selectedRubric ? 'update' : 'create'; ?>">
-        <?php if ($selectedRubric): ?>
-            <input type="hidden" name="rubricId" value="<?php echo $selectedRubric->getId(); ?>">
-        <?php endif; ?>
-        
-        <div class="mb-3">
-            <label for="rubricName" class="form-label">Rubric Name</label>
-            <input type="text" class="form-control" id="rubricName" maxlength="255" name="rubricName" required value="<?php echo $selectedRubric ? htmlspecialchars($selectedRubric->getName()) : ''; ?>" <?php echo $isLocked ? 'disabled' : ''; ?>>
-            <?php if ($isLocked && $selectedRubric): ?>
-                <!-- 
-                    Because the visible Rubric Name input is set to disabled when locked, 
-                    it won\'t be submitted in the POST request. This hidden input ensures 
-                    "Copy as New" still receives the original rubric name to copy from.
-                -->
-                <input type="hidden" name="rubricName" value="<?php echo htmlspecialchars($selectedRubric->getName()); ?>">
+        <!-- ============================================== -->
+        <!-- PAGE HEADER ROW                                -->
+        <!-- ============================================== -->
+        <div class="row mb-4">
+            <div class="col">
+                <h2><?php echo ($isEditMode ? 'Edit Rubric' : 'Rubric Management'); ?></h2>
+                <p class="text-muted">Create, edit, and manage rubrics used for evaluations.</p>
+            </div>
+            <?php if (!$isEditMode): ?>
+            <!-- "Create New" toggle button — only shown on the list view -->
+            <div class="col-auto d-flex align-items-center">
+                <button id="toggleCreateBtn" class="btn btn-primary" onclick="toggleCreateForm();">
+                    <i class="bi bi-plus-lg"></i> Create New
+                </button>
+            </div>
             <?php endif; ?>
         </div>
-        
-        <div id="itemsContainer" class="mt-3 mb-4">
-            <h5>Rubric Items</h5>
-            <?php 
-                foreach ($rubricItemsHTML as $item) echo $item;
-            ?>
-        </div>
 
-        <template id="templateRow">
-            <div class="row mt-4 rubric-item-row align-items-start">
-                <input type="hidden" name="itemIds[]" value="__ITEM_ID__">
-                <div class="col-md-8">
-                    <input name="itemName[__ITEM_ID__]" class="form-control mb-2 rubric-name-editor" placeholder="Item Name" value="">
-                    <textarea name="itemDesc[__ITEM_ID__]" class="form-control" placeholder="Description" rows="4"></textarea>
-                    
-                    <div class="mt-3">
-                        <strong>Possible Options:</strong><br>
-                        <div class="row options-container">
-                            <div class="col-md-3">
-                                <button type="button" class="btn btn-warning btn-sm btn-add-option" data-itemid="__ITEM_ID__" aria-label="Add Option">
-                                    <i class="bi bi-plus"></i> Add Option
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Success message banner -->
+        <?php if (!empty($message)): ?>
+            <div class="alert alert-success"><?php echo htmlspecialchars($message); ?></div>
+        <?php endif; ?>
+
+        <!-- ============================================== -->
+        <!-- LOCKED RUBRIC WARNING (shown above the form)   -->
+        <!-- ============================================== -->
+        <?php if ($isLocked && $isEditMode): ?>
+            <div class="alert alert-warning d-flex align-items-center mb-4">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <div class="flex-grow-1">
+                    This rubric is currently in use for an evaluation. Forms and inputs have been locked to prevent modifying historical data.
                 </div>
-                
-                <div class="col-md-4 d-flex gap-2">
-                    <select name="itemCommentRequired[__ITEM_ID__]" class="form-select" required>
-                        <option value="true">Comments Required</option>
-                        <option value="false" selected>Comments Optional</option>
-                    </select>
-                    <button type="button" class="btn btn-danger btn-remove-item"><i class="bi bi-trash"></i></button>
-                </div>
-            </div>
-        </template>
-
-        </template>
-
-        <?php if ($isLocked): ?>
-            <div class="alert alert-warning mb-3">
-                <i class="bi bi-exclamation-triangle-fill"></i> This rubric is currently in use for an evaluation. Forms and inputs have been locked to prevent modifying historical data.
-            </div>
-            <div>
-                <button type="submit" name="action" value="copy" class="btn btn-info">Copy as New</button>
-            </div>
-        <?php else: ?>
-            <button type="button" class="btn btn-secondary mb-3" id="addItemBtn">Add Item</button>
-            <div>
-                <button type="submit" class="btn btn-primary">Save Rubric</button>
-                <?php if ($selectedRubric): ?>
-                    <button type="submit" name="action" value="copy" class="btn btn-info ms-2">Copy as New</button>
-                <?php endif; ?>
+                <a href="createRubric" class="btn btn-outline-secondary btn-sm ms-3">
+                    <i class="bi bi-arrow-left"></i> Back to Rubric Management
+                </a>
             </div>
         <?php endif; ?>
-    </form>
+
+        <!-- ============================================== -->
+        <!-- CREATE / EDIT FORM CARD (toggleable)           -->
+        <!-- Hidden by default on list view (d-none).       -->
+        <!-- Visible when editing (?rubricId= is set).      -->
+        <!-- ============================================== -->
+        <div id="rubricFormCard" class="card shadow-sm mb-4 <?php echo $isEditMode ? '' : 'd-none'; ?>">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <?php echo $isEditMode
+                        ? 'Edit Rubric #' . htmlspecialchars($selectedRubric->getId())
+                        : 'New Rubric'; ?>
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" class="mb-0" id="rubricForm">
+                    <input type="hidden" name="action" value="<?php echo $selectedRubric ? 'update' : 'create'; ?>">
+                    <?php if ($selectedRubric): ?>
+                        <input type="hidden" name="rubricId" value="<?php echo $selectedRubric->getId(); ?>">
+                    <?php endif; ?>
+
+                    <!-- Rubric Name -->
+                    <div class="mb-3">
+                        <label for="rubricName" class="form-label">Rubric Name</label>
+                        <input type="text" class="form-control" id="rubricName" maxlength="255" name="rubricName" required value="<?php echo $selectedRubric ? htmlspecialchars($selectedRubric->getName()) : ''; ?>" <?php echo $isLocked ? 'disabled' : ''; ?>>
+                        <?php if ($isLocked && $selectedRubric): ?>
+                            <!-- 
+                                Because the visible Rubric Name input is set to disabled when locked, 
+                                it won't be submitted in the POST request. This hidden input ensures 
+                                "Copy as New" still receives the original rubric name to copy from.
+                            -->
+                            <input type="hidden" name="rubricName" value="<?php echo htmlspecialchars($selectedRubric->getName()); ?>">
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Rubric Items (populated server-side for existing rubrics) -->
+                    <div id="itemsContainer" class="mt-3 mb-4">
+                        <h5>Rubric Items</h5>
+                        <?php 
+                            foreach ($rubricItemsHTML as $item) echo $item;
+                        ?>
+                    </div>
+
+                    <!-- Template for dynamically adding new items via JS -->
+                    <template id="templateRow">
+                        <div class="row mt-4 rubric-item-row align-items-start">
+                            <input type="hidden" name="itemIds[]" value="__ITEM_ID__">
+                            <div class="col-md-8">
+                                <input name="itemName[__ITEM_ID__]" class="form-control mb-2 rubric-name-editor" placeholder="Item Name" value="">
+                                <textarea name="itemDesc[__ITEM_ID__]" class="form-control" placeholder="Description" rows="4"></textarea>
+                                
+                                <div class="mt-3">
+                                    <strong>Possible Options:</strong><br>
+                                    <div class="row options-container">
+                                        <div class="col-md-3">
+                                            <button type="button" class="btn btn-warning btn-sm btn-add-option" data-itemid="__ITEM_ID__" aria-label="Add Option">
+                                                <i class="bi bi-plus"></i> Add Option
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-4 d-flex gap-2">
+                                <select name="itemCommentRequired[__ITEM_ID__]" class="form-select" required>
+                                    <option value="true">Comments Required</option>
+                                    <option value="false" selected>Comments Optional</option>
+                                </select>
+                                <button type="button" class="btn btn-danger btn-remove-item"><i class="bi bi-trash"></i></button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Locked Rubric Action Buttons (warning is shown at page-level above) -->
+                    <?php if ($isLocked): ?>
+                        <div class="d-flex gap-2">
+                            <a href="createRubric" class="btn btn-secondary">Back</a>
+                            <button type="submit" name="action" value="copy" class="btn btn-info">Copy as New</button>
+                        </div>
+                    <?php else: ?>
+                        <button type="button" class="btn btn-secondary mb-3" id="addItemBtn">Add Item</button>
+                        <div class="d-flex gap-2">
+                            <?php if ($isEditMode): ?>
+                                <a href="createRubric" class="btn btn-secondary">Cancel</a>
+                            <?php endif; ?>
+                            <button type="submit" class="btn btn-primary">Save Rubric</button>
+                            <?php if ($selectedRubric): ?>
+                                <button type="submit" name="action" value="copy" class="btn btn-info ms-2">Copy as New</button>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </form>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- ALL RUBRICS TABLE (DataTable)                  -->
+        <!-- ============================================== -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">All Rubrics</h5>
+            </div>
+            <div class="card-body">
+                <?php if (count($rubricTableRows) > 0): ?>
+                <table id="rubricsTable" class="table table-striped table-hover table-bordered w-100">
+                    <thead class="thead-light">
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Items</th>
+                            <th scope="col">Last Modified</th>
+                            <th scope="col" class="text-center">In Use</th>
+                            <th scope="col" class="text-center" style="width: 100px;">Edit</th>
+                            <th scope="col" class="text-center" style="width: 100px;">Delete</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($rubricTableRows as $row): ?>
+                        <tr>
+                            <td><?php echo htmlspecialchars($row['name']); ?></td>
+                            <td><?php echo $row['itemCount']; ?></td>
+                            <td><?php echo htmlspecialchars($row['lastMod']); ?></td>
+                            <td class="text-center">
+                                <?php if ($row['inUse']): ?>
+                                    <span class="badge p-2" style="background-color: #05c488; color: white;">Yes</span>
+                                <?php else: ?>
+                                    <span class="badge p-2" style="background-color: #e5e7eb; color: #374151;">No</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="text-center">
+                                <a href="createRubric?rubricId=<?php echo htmlspecialchars($row['id']); ?>" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-pencil-square"></i> Edit
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                <?php if ($row['inUse']): ?>
+                                    <!-- Disabled: rubric is in use by an evaluation -->
+                                    <button class="btn btn-sm btn-outline-danger" disabled title="Cannot delete a rubric that is in use">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                <?php else: ?>
+                                    <button onclick="deleteRubric('<?php echo htmlspecialchars($row['id']); ?>')" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <?php else: ?>
+                    <p class="text-muted mb-0">No rubrics have been created yet.</p>
+                <?php endif; ?>
+            </div>
+        </div>
+
+    </div>
 </div>
 
 <script>
@@ -410,8 +535,40 @@ include_once PUBLIC_FILES . '/modules/header.php';
         });
     }
 
+    // =============================================
+    // Toggle "Create New" form card visibility
+    // (mirrors the pattern used on the Manage FAQs page)
+    // =============================================
+    function toggleCreateForm() {
+        const formCard = document.getElementById('rubricFormCard');
+        const btn = document.getElementById('toggleCreateBtn');
+        const isHidden = formCard.classList.toggle('d-none');
+        if (isHidden) {
+            btn.className = 'btn btn-primary';
+            btn.innerHTML = '<i class="bi bi-plus-lg"></i> Create New';
+        } else {
+            btn.className = 'btn btn-secondary';
+            btn.innerHTML = '<i class="bi bi-x-lg"></i> Cancel';
+        }
+    }
+
+    // =============================================
+    // Initialize DataTable on the rubrics listing
+    // =============================================
+    if (document.getElementById('rubricsTable')) {
+        new DataTable('#rubricsTable', {
+            order: [[0, 'asc']] // Sort by Name ascending by default
+        });
+    }
+
+    // =============================================
     // Handle adding an entirely new item row
-    document.getElementById('addItemBtn').addEventListener('click', function() {
+    // (guarded with null check — button only exists
+    //  when the form card is rendered server-side)
+    // =============================================
+    const addItemBtn = document.getElementById('addItemBtn');
+    if (addItemBtn) {
+    addItemBtn.addEventListener('click', function() {
         const templateHTML = document.getElementById("templateRow").innerHTML;
         const tempId = 'new_' + newItemCounter++;
         
@@ -427,6 +584,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
         const textarea = newNode.querySelector("textarea");
         if (textarea) createEditorForTextarea(textarea).catch(()=>{});
     });
+    } // end addItemBtn guard
 
     // Make sure CKEditor content is pushed to textareas on form submit
     document.getElementById('rubricForm').addEventListener('submit', e => {
@@ -480,6 +638,29 @@ include_once PUBLIC_FILES . '/modules/header.php';
     });
 
     window.addEventListener("DOMContentLoaded", initializeCKEditors);
+
+    // =============================================
+    // Delete Rubric via API
+    // (follows the same pattern as deleteEvaluation
+    //  in viewReviews and onDeleteFaqClick in createFaq)
+    // =============================================
+    function deleteRubric(rubricId) {
+        if (!confirm('Are you sure you want to delete this rubric? This will also delete all of its items and options. This action cannot be undone.')) {
+            return;
+        }
+
+        api.post('/rubrics.php', {
+            action: 'deleteRubric',
+            rubricId: rubricId
+        })
+        .then(res => {
+            snackbar(res.message, 'success');
+            setTimeout(() => { window.location.reload(); }, 1000);
+        })
+        .catch(err => {
+            snackbar(err.message || 'Failed to delete rubric', 'error');
+        });
+    }
 </script>
 
 <?php include_once PUBLIC_FILES . '/modules/footer.php'; ?>
