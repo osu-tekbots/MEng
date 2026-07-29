@@ -271,10 +271,15 @@ if ($userFlags && is_array($userFlags)) {
                                         Project URL <span class="text-muted font-weight-normal" style="text-transform: none;">(Optional)</span>
                                     </label>
                                     <div class="col-sm-9">
+                                        <style> 
+                                            #url::placeholder {
+                                               font-style: italic;
+                                            }
+                                        </style>
                                         <input type="url" class="form-control" id="url" name="url" 
                                             placeholder="https://example.com"
                                             value="<?php echo $previousUpload ? htmlspecialchars($previousUpload->getUrl() ?? '') : ''; ?>">
-                                        <small class="form-text text-muted">If you have a website or portfolio for a project, you can optionally upload its URL.</small>
+                                        <small class="form-text text-muted">If the file you are submitting is a website, and that website is currently live, add its URL here.</small>
                                     </div>
                                 </div>
                             <?php endif; ?>
