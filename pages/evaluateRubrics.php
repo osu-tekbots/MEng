@@ -438,10 +438,16 @@ include_once PUBLIC_FILES . '/modules/header.php';
                     <?= $isViewMode ? 'Viewing Evaluation' : 'Evaluating rubric' ?>: <?php echo htmlspecialchars($selectedTemplate->getName()); ?>
                 </h2>
 
-                <a class="fs-5 fw-semibold text-decoration-none"
-                href="<?php echo htmlspecialchars('./uploads' . $selectedUpload->getFilePath() . $selectedUpload->getId() ); ?>" target="_blank" rel="noopener noreferrer">
-                    <?php echo htmlspecialchars($selectedUpload->getFileName()); ?>
-                </a>
+                <div class = "d-flex flex-column">
+                    <a class="fs-5 fw-semibold text-decoration-none ms-auto"
+                    href="<?php echo htmlspecialchars('./uploads' . $selectedUpload->getFilePath() . $selectedUpload->getId() ); ?>" target="_blank" rel="noopener noreferrer">
+                        <?php echo htmlspecialchars($selectedUpload->getFileName()); ?>
+                    </a>
+
+                    <a class = "fs-6"href="<?php echo htmlspecialchars($selectedUpload->getUrl() ); ?>" target="_blank" rel="noopener noreferrer">
+                        <?php echo htmlspecialchars($selectedUpload->getUrl()); ?>
+                    </a>
+                </div>
 
             </div>
 

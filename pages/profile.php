@@ -233,6 +233,17 @@ if ($userFlags && is_array($userFlags)) {
                                             <?php endif; ?>
                                         </div>
                                     </div>
+
+                                    <div class="mt-3">
+                                        <label for="urlPrevious" class="small text-uppercase font-weight-bold text-muted mb-1">
+                                            Selected Project URL <span class="font-weight-normal" style="text-transform: none;">(Optional)</span>
+                                        </label>
+                                        <input type="url" class="form-control form-control-sm" id="urlPrevious" name="url"
+                                            disabled
+                                            placeholder="No URL Selected"
+                                            value="<?php echo htmlspecialchars($previousUpload->getUrl() ?? ''); ?>"
+                                            <?php echo $uploadLocked ? 'readonly style="background-color: #e9ecef;"' : ''; ?>>
+                                    </div>
                                 </div>
                             <?php endif; ?>
 
@@ -242,7 +253,7 @@ if ($userFlags && is_array($userFlags)) {
                                     <i class="fas fa-info-circle mr-2"></i> 
                                     <strong>Submission Locked:</strong> An evaluation has already been generated for this document. You cannot upload a new version or delete the existing file while an evaluation is active.
                                 </div>
-                            <?php else: ?>
+                            <?php elseif(!$previousUpload): ?>
                                 <div class="form-group row">
                                     <label for="userUpload" class="col-sm-3 col-form-label text-muted small text-uppercase font-weight-bold" id="userUploadLabel">
                                         New File
@@ -252,6 +263,18 @@ if ($userFlags && is_array($userFlags)) {
                                             <input onchange="displayUpload()" name="userUpload" type="file" class="form-control pt-1" id="userUpload" accept="<?php echo implode(",", $uploadAcceptedTypes); ?>" style="height: auto;">
                                             <small class="form-text text-muted">Please ensure your file is in <?php echo $uploadAcceptedTypesString; ?> format.</small>
                                         </div>
+                                    </div>
+                                </div>
+                                <br>
+                                <div class="form-group row">
+                                    <label for="urlNew" class="col-sm-3 col-form-label text-muted small text-uppercase font-weight-bold">
+                                        Project URL <span class="text-muted font-weight-normal" style="text-transform: none;">(Optional)</span>
+                                    </label>
+                                    <div class="col-sm-9">
+                                        <input type="url" class="form-control" id="url" name="url" 
+                                            placeholder="https://example.com"
+                                            value="<?php echo $previousUpload ? htmlspecialchars($previousUpload->getUrl() ?? '') : ''; ?>">
+                                        <small class="form-text text-muted">If you have a website or portfolio for a project, you can optionally upload its URL.</small>
                                     </div>
                                 </div>
                             <?php endif; ?>

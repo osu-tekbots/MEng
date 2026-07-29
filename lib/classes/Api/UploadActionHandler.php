@@ -57,6 +57,9 @@ class UploadActionHandler extends ActionHandler {
             $this->respond(new Response(Response::BAD_REQUEST, 'Must include document type in request'));
         }
 
+        //Get url if given (optional)
+        $url = isset($_POST['url']) && !empty($_POST['url']) ? $_POST['url'] : null;
+
         // Get the information we need
         $fileName = $_FILES['userUpload']['name'];
         $fileSize = $_FILES['userUpload']['size'];
@@ -92,7 +95,8 @@ class UploadActionHandler extends ActionHandler {
         $upload->setFkUserId($userId)
             ->setFilePath("/" . $userId . "/" . $documentType . "/")
             ->setFileName($fileName)
-            ->setDateUploaded(date('Y-m-d H:i:s'));
+            ->setDateUploaded(date('Y-m-d H:i:s'))
+            ->setUrl($url);
 
         $ok = $this->uploadsDao->addNewUpload($upload);
         if (!$ok) {
@@ -177,6 +181,11 @@ class UploadActionHandler extends ActionHandler {
 
         $previousUpload = $this->uploadsDao->getUpload($previousUploadId);
         $previousUpload->setFileName($fileName);
+
+        // Update url if provided, otherwise keep existing value
+        if (isset($_POST['url'])) {
+            $previousUpload->setUrl(!empty($_POST['url']) ? $_POST['url'] : null);
+        }
 
         $ok = $this->uploadsDao->updateUpload($previousUpload);
         if (!$ok) {

@@ -248,14 +248,15 @@ class UploadsDao {
         try {
 
             $sql = 'INSERT INTO Uploads ';
-            $sql .= '(id, fk_user_id, file_path, file_name, date_uploaded) ';
-            $sql .= 'VALUES (:id,:fk_user_id,:file_path,:file_name,:date_uploaded)';
+            $sql .= '(id, fk_user_id, file_path, file_name, date_uploaded, url) ';
+            $sql .= 'VALUES (:id,:fk_user_id,:file_path,:file_name,:date_uploaded,:url)';
             $params = array(
                 ':id' => $upload->getId(),
                 ':fk_user_id' => $upload->getFkUserId(),
                 ':file_path' => $upload->getFilePath(),
                 ':file_name' => $upload->getFileName(),
-                ':date_uploaded' => $upload->getDateUploaded()
+                ':date_uploaded' => $upload->getDateUploaded(),
+                ':url' => $upload->getUrl()
             );
             $this->conn->execute($sql, $params);
 
@@ -308,13 +309,15 @@ class UploadsDao {
             $sql .= 'fk_user_id = :fk_user_id, ';
             $sql .= 'file_path = :file_path, ';
             $sql .= 'file_name = :file_name, ';
-            $sql .= 'date_uploaded = :date_uploaded ';
+            $sql .= 'date_uploaded = :date_uploaded, ';
+            $sql .= 'url = :url ';
             $sql .= 'WHERE id = :id';
             $params = array(
                 ':fk_user_id' => $upload->getFkUserId(),
                 ':file_path' => $upload->getFilePath(),
                 ':file_name' => $upload->getFileName(),
                 ':date_uploaded' => $upload->getDateUploaded(),
+                ':url' => $upload->getUrl(),
                 ':id' => $upload->getId()
             );
             $this->conn->execute($sql, $params);
@@ -361,7 +364,8 @@ class UploadsDao {
         $upload->setFkUserId($row['fk_user_id'])
             ->setFilePath($row['file_path'])
             ->setFileName($row['file_name'])
-            ->setDateUploaded($row['date_uploaded']);
+            ->setDateUploaded($row['date_uploaded'])
+            ->setUrl($row['url'] ?? null);
         
         return $upload;
     }

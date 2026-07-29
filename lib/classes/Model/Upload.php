@@ -19,6 +19,9 @@ class Upload {
     /** @var string */
     private $dateUploaded;
 
+    /** @var string|null */
+    private $url;
+
     /**
      * Constructor
      *
@@ -129,6 +132,26 @@ class Upload {
      */
     public function setDateUploaded($dateUploaded) {
         $this->dateUploaded = $dateUploaded;
+        return $this;
+    }
+
+    /**
+     * Get the value of url
+     *
+     * @return string|null
+     */
+    public function getUrl() {
+        return $this->url;
+    }
+
+    /**
+     * Set the value of url
+     *
+     * @param string|null $url
+     * @return self
+     */
+    public function setUrl($url) {
+        $this->url = $url;
         return $this;
     }
 }
