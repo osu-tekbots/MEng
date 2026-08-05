@@ -438,17 +438,28 @@ include_once PUBLIC_FILES . '/modules/header.php';
                     <?= $isViewMode ? 'Viewing Evaluation' : 'Evaluating rubric' ?>: <?php echo htmlspecialchars($selectedTemplate->getName()); ?>
                 </h2>
 
-                <div class = "d-flex flex-column">
-                    <a class="fs-5 fw-semibold text-decoration-none ms-auto"
-                    href="<?php echo htmlspecialchars('./uploads' . $selectedUpload->getFilePath() . $selectedUpload->getId() ); ?>" target="_blank" rel="noopener noreferrer">
-                        <?php echo htmlspecialchars($selectedUpload->getFileName()); ?>
-                    </a>
+                <?php if ($selectedUpload -> getUrl() != null): ?>
+                    <div class = "d-flex flex-column">
 
-                    <a class = "fs-6"href="<?php echo htmlspecialchars($selectedUpload->getUrl() ); ?>" target="_blank" rel="noopener noreferrer">
-                        <?php echo htmlspecialchars($selectedUpload->getUrl()); ?>
-                    </a>
-                </div>
+                        <h4 class = "ms-auto"><?php echo $selectedUpload->getUrl() ? "Student Upload and Website Link:" : "";?></h4>
+                        <a class="fs-5 fw-semibold text-decoration-none ms-auto"
+                        href="<?php echo htmlspecialchars('./uploads' . $selectedUpload->getFilePath() . $selectedUpload->getId() ); ?>" target="_blank" rel="noopener noreferrer">
+                            <?php echo htmlspecialchars($selectedUpload->getFileName()); ?>
+                        </a>
 
+                        <a class = "fs-6"href="<?php echo htmlspecialchars($selectedUpload->getUrl() ); ?>" target="_blank" rel="noopener noreferrer">
+                            <?php echo htmlspecialchars($selectedUpload->getUrl()); ?>
+                        </a>
+                    </div>
+                <?php else: ?>
+                    <div class = "d-flex flex-row mt-auto gap-3">
+                        <label for = "studentUpload" class = "fs-5 fw-semibold">Student Upload:</label>
+                        <a class="fs-5 fw-semibold text-decoration-none ms-auto"
+                        href="<?php echo htmlspecialchars('./uploads' . $selectedUpload->getFilePath() . $selectedUpload->getId() ); ?>" target="_blank" rel="noopener noreferrer">
+                            <?php echo htmlspecialchars($selectedUpload->getFileName()); ?>
+                        </a>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <?php renderStatusBanner($highestStatusFlag); ?>
