@@ -1,6 +1,8 @@
 <?php
 include_once '../bootstrap.php';
 
+validatePermission('admin');
+
 use DataAccess\UsersDao;
 
 // 2. Setup DAO

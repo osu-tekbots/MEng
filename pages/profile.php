@@ -1,6 +1,6 @@
 <?php
 include_once '../bootstrap.php';
-
+validatePermission('student');
 use DataAccess\UsersDao;
 use DataAccess\UploadsDao;
 use DataAccess\EvaluationsDao; // [1] Add Namespace

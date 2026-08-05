@@ -2,6 +2,8 @@
 //Main PHP setup code
 include_once '../bootstrap.php';
 
+validatePermission('reviewer');
+
 use DataAccess\EvaluationsDao;
 use DataAccess\UploadsDao;
 use DataAccess\UsersDao;

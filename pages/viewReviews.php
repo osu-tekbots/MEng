@@ -1,10 +1,10 @@
 <?php
 include_once '../bootstrap.php';
-
 use DataAccess\UsersDao;
 use DataAccess\EvaluationsDao;
 use DataAccess\UploadsDao;
 
+validatePermission('admin');
 
 $usersDao = new UsersDao($dbConn, $logger);
 $evaluationsDao = new EvaluationsDao($dbConn, $logger);

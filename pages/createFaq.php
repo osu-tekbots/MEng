@@ -1,6 +1,6 @@
 <?php
 include_once '../bootstrap.php';
-
+validatePermission('admin');
 use DataAccess\FaqDao;
 
 $dao = new FaqDao($dbConn, $logger);
