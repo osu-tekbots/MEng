@@ -226,19 +226,20 @@ CREATE TABLE `Rubrics` (
   `id` int(11) NOT NULL,
   `name` varchar(255) NOT NULL,
   `last_used` datetime NOT NULL,
-  `last_modified` datetime NOT NULL
+  `last_modified` datetime NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
 
 --
 -- Dumping data for table `Rubrics`
 --
 
-INSERT INTO `Rubrics` (`id`, `name`, `last_used`, `last_modified`) VALUES
-(1, 'MENG Assessment 2', '2026-02-16 14:31:51', '2026-03-05 23:51:41'),
-(10, 'MENG Assessment 2 (Copy) (Only o', '2026-03-08 17:17:57', '2026-03-08 17:18:26'),
-(11, 'MENG Assessment (Final)', '2026-03-10 10:27:22', '2026-03-10 10:33:51'),
-(12, 'MENG Assessment (W26)', '2026-03-11 06:24:54', '2026-03-11 10:47:09'),
-(13, 'MENG Assessment (W26) (Copy)', '2026-03-12 15:14:21', '2026-03-12 15:14:21');
+INSERT INTO `Rubrics` (`id`, `name`, `last_used`, `last_modified`, `is_active`) VALUES
+(1, 'MENG Assessment 2', '2026-02-16 14:31:51', '2026-03-05 23:51:41', 1),
+(10, 'MENG Assessment 2 (Copy) (Only o', '2026-03-08 17:17:57', '2026-03-08 17:18:26', 1),
+(11, 'MENG Assessment (Final)', '2026-03-10 10:27:22', '2026-03-10 10:33:51', 1),
+(12, 'MENG Assessment (W26)', '2026-03-11 06:24:54', '2026-03-11 10:47:09', 1),
+(13, 'MENG Assessment (W26) (Copy)', '2026-03-12 15:14:21', '2026-03-12 15:14:21', 1);
 
 -- --------------------------------------------------------
 

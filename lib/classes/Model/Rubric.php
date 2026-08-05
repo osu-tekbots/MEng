@@ -14,6 +14,9 @@ class Rubric {
     /** @var string */
     private $lastModified;
 
+    /** @var bool */
+    private $isActive = true;
+
     /**
      * @var array RubricItem[]
      */
@@ -108,6 +111,26 @@ class Rubric {
      */
     public function setLastModified($lastModified) {
         $this->lastModified = $lastModified;
+        return $this;
+    }
+
+    /**
+     * Get the value of isActive
+     *
+     * @return bool
+     */
+    public function getIsActive() {
+        return $this->isActive;
+    }
+
+    /**
+     * Set the value of isActive
+     *
+     * @param bool $isActive
+     * @return self
+     */
+    public function setIsActive($isActive) {
+        $this->isActive = $isActive;
         return $this;
     }
 

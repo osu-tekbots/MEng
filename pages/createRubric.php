@@ -19,21 +19,25 @@ $rubricsDao = new RubricsDao($dbConn, $logger);
 $evaluationsDao = new EvaluationsDao($dbConn, $logger);
 
 // ==========================================================
-// 1. POST PROCESSING (Create / Update / Copy / Delete)
+// 1. POST PROCESSING (Create / Update / Copy / Deactivate / Reactivate)
 // ==========================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $rubricId = $_POST['rubricId'] ?? null;
-    
-    if ($action === 'delete' && $rubricId) {
-        // Double check it's not locked before deleting
-        if (!$evaluationsDao->isRubricInUse($rubricId)) {
-            $rubricsDao->deleteRubric($rubricId);
-            header("Location: createRubric.php");
-            exit;
-        }
+
+    // Rubrics in use may still be deactivated; being in use only locks editing, not activation.
+    if ($action === 'deactivate' && $rubricId) {
+        $rubricsDao->setRubricActive($rubricId, false);
+        header("Location: createRubric.php");
+        exit;
     }
-    
+
+    if ($action === 'reactivate' && $rubricId) {
+        $rubricsDao->setRubricActive($rubricId, true);
+        header("Location: createRubric.php");
+        exit;
+    }
+
     $rubricName = $_POST['rubricName'] ?? 'Untitled Rubric';
     
     if (in_array($action, ['create', 'update', 'copy'])) {
@@ -152,18 +156,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // 2. FETCH DATA FOR DISPLAY
 // ==========================================================
 
-$rubrics = $rubricsDao->getAllRubrics();
+// Include deactivated rubrics so they can be reviewed and reactivated from the management table
+$rubrics = $rubricsDao->getAllRubrics(true);
 $selectedRubric = null;
 $rubricId = $_REQUEST['rubricId'] ?? null;
 $isLocked = false;
+$isInactive = false;
 
 if ($rubricId != null){
     $selectedRubric = $rubricsDao->getRubricById($rubricId);
     if ($logger && $selectedRubric) {
         $logger->info('Selected rubric ID: ' . $selectedRubric->getId());
     }
-    $isLocked = $evaluationsDao->isRubricInUse($rubricId);
-} 
+    $isLocked = ($evaluationsDao->getRubricUseCount($rubricId) > 0);
+    $isInactive = ($selectedRubric && !$selectedRubric->getIsActive());
+}
     
 $rubricItemsHTML = Array();
 if ($selectedRubric){
@@ -287,7 +294,7 @@ if ($selectedRubric){
 $rubricTableRows = [];
 foreach ($rubrics as $r) {
     $itemCount = is_array($r->getItems()) ? count($r->getItems()) : 0;
-    $inUse     = $evaluationsDao->isRubricInUse($r->getId());
+    $useCount  = $evaluationsDao->getRubricUseCount($r->getId());
     $lastMod   = $r->getLastModified()
                  ? date('m/d/Y g:i A', strtotime($r->getLastModified()))
                  : 'N/A';
@@ -297,7 +304,8 @@ foreach ($rubrics as $r) {
         'name'      => $r->getName(),
         'itemCount' => $itemCount,
         'lastMod'   => $lastMod,
-        'inUse'     => $inUse,
+        'useCount'  => $useCount,
+        'isActive'  => $r->getIsActive(),
     ];
 }
 
@@ -328,6 +336,25 @@ include_once PUBLIC_FILES . '/modules/header.php';
             </div>
             <?php endif; ?>
             </div>
+
+        <!-- ============================================== -->
+        <!-- DEACTIVATED RUBRIC NOTICE (above the form)     -->
+        <!-- ============================================== -->
+        <?php if ($isInactive && $isEditMode): ?>
+            <div class="alert alert-secondary d-flex align-items-center mb-4">
+                <i class="bi bi-slash-circle me-2"></i>
+                <div class="flex-grow-1">
+                    This rubric is deactivated. It will not appear as an option when assigning new evaluations.
+                </div>
+                <form method="POST" class="m-0 ms-3">
+                    <input type="hidden" name="action" value="reactivate">
+                    <input type="hidden" name="rubricId" value="<?php echo htmlspecialchars($selectedRubric->getId()); ?>">
+                    <button type="submit" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-arrow-counterclockwise"></i> Reactivate
+                    </button>
+                </form>
+            </div>
+        <?php endif; ?>
 
         <!-- ============================================== -->
         <!-- LOCKED RUBRIC WARNING (shown above the form)   -->
@@ -452,11 +479,12 @@ include_once PUBLIC_FILES . '/modules/header.php';
                     <thead class="thead-light">
                         <tr>
                             <th scope="col">Name</th>
-                            <th scope="col">Items</th>
+                            <th scope="col">Questions</th>
                             <th scope="col">Last Modified</th>
-                            <th scope="col" class="text-center">In Use</th>
+                            <th scope="col" class="text-center">Times Evaluated</th>
+                            <th scope="col" class="text-center">Status</th>
                             <th scope="col" class="text-center" style="width: 100px;">Edit</th>
-                            <th scope="col" class="text-center" style="width: 100px;">Delete</th>
+                            <th scope="col" class="text-center" style="width: 130px;">Activation</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -465,11 +493,12 @@ include_once PUBLIC_FILES . '/modules/header.php';
                             <td><?php echo htmlspecialchars($row['name']); ?></td>
                             <td><?php echo $row['itemCount']; ?></td>
                             <td><?php echo htmlspecialchars($row['lastMod']); ?></td>
+                            <td ><?php echo $row['useCount']; ?></td>
                             <td class="text-center">
-                                <?php if ($row['inUse']): ?>
-                                    <span class="badge p-2" style="background-color: #05c488; color: white;">Yes</span>
+                                <?php if ($row['isActive']): ?>
+                                    <span class="badge p-2" style="background-color: #05c488; color: white;">Active</span>
                                 <?php else: ?>
-                                    <span class="badge p-2" style="background-color: #e5e7eb; color: #374151;">No</span>
+                                    <span class="badge p-2" style="background-color: #e5e7eb; color: #374151;">Inactive</span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-center">
@@ -478,19 +507,21 @@ include_once PUBLIC_FILES . '/modules/header.php';
                                 </a>
                             </td>
                             <td class="text-center">
-                                <?php if ($row['inUse']): ?>
-                                    <!-- Disabled: rubric is in use by an evaluation -->
-                                    <div title="Cannot delete a rubric that is in use">
-                                        <button class="btn btn-sm btn-outline-danger" disabled>
-                                            <i class="bi bi-trash"></i>
+                                <?php if (!$row['isActive']): ?>
+                                    <form method="POST" class="m-0 d-inline-block">
+                                        <input type="hidden" name="action" value="reactivate">
+                                        <input type="hidden" name="rubricId" value="<?php echo htmlspecialchars($row['id']); ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            <i class="bi bi-arrow-counterclockwise"></i> Reactivate
                                         </button>
-                                    </div>
+                                    </form>
                                 <?php else: ?>
-                                    <form method="POST" class="m-0 d-inline-block" onsubmit="return confirm('Are you sure you want to delete this rubric? This will also delete all of its items and options. This action cannot be undone.');">
-                                        <input type="hidden" name="action" value="delete">
+                                    <!-- Rubrics in use can still be deactivated; in use only locks editing -->
+                                    <form method="POST" class="m-0 d-inline-block" onsubmit="return confirm('Are you sure you want to deactivate this rubric? It will no longer be available for new evaluations, but existing evaluations keep using it and it can be reactivated later.');">
+                                        <input type="hidden" name="action" value="deactivate">
                                         <input type="hidden" name="rubricId" value="<?php echo htmlspecialchars($row['id']); ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger">
-                                            <i class="bi bi-trash"></i>
+                                            <i class="bi bi-slash-circle"></i> Deactivate
                                         </button>
                                     </form>
                                 <?php endif; ?>

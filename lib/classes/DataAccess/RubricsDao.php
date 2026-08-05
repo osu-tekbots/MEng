@@ -26,9 +26,19 @@ class RubricsDao {
 
     // --- RUBRIC METHODS ---
 //In use and tested (2/17/2026: Don)
-    public function getAllRubrics() {
+    /**
+     * Gets all rubrics.
+     *
+     * @param bool $includeInactive whether to also return deactivated rubrics. Defaults to false so
+     * that callers offering a rubric for selection only ever see active ones.
+     * @return Rubric[]
+     */
+    public function getAllRubrics($includeInactive = false) {
         try {
             $sql = 'SELECT * FROM Rubrics';
+            if (!$includeInactive) {
+                $sql .= ' WHERE is_active = 1';
+            }
             $result = $this->conn->query($sql);
             $rubrics = array();
             foreach ($result as $row) {
@@ -140,27 +150,26 @@ class RubricsDao {
     }
 
     /**
-     * Deletes a Rubric and all of its child items and options.
-     * Cascades: deleteRubric -> deleteRubricItem -> deleteRubricItemOption
+     * Sets the active status of a Rubric.
      *
-     * @param int $id The rubric ID to delete.
+     * Rubrics are never deleted; deactivating one hides it from rubric selection while leaving its
+     * items, options, and any historical evaluations intact.
+     *
+     * @param int $id The rubric ID to activate or deactivate.
+     * @param bool $isActive True to reactivate the rubric, false to deactivate it.
      * @return bool True on success, false on failure.
      */
-    public function deleteRubric($id) {
+    public function setRubricActive($id, $isActive) {
         try {
-            // 1. Delete all child items (each item cascades to its options)
-            $items = $this->getRubricItems($id) ?: [];
-            foreach ($items as $item) {
-                $this->deleteRubricItem($item->getId());
-            }
-
-            // 2. Delete the rubric row itself
-            $sql = 'DELETE FROM Rubrics WHERE id = :id';
-            $params = [':id' => $id];
+            $sql = 'UPDATE Rubrics SET is_active = :is_active WHERE id = :id';
+            $params = [
+                ':id' => $id,
+                ':is_active' => $isActive ? 1 : 0
+            ];
             $this->conn->execute($sql, $params);
             return true;
         } catch (\Exception $e) {
-            $this->logError('Failed to delete rubric: ' . $e->getMessage());
+            $this->logError('Failed to set rubric active status: ' . $e->getMessage());
             return false;
         }
     }
@@ -470,7 +479,8 @@ class RubricsDao {
         $rubric = new Rubric($row['id']);
         $rubric->setName($row['name'])
             ->setLastUsed($row['last_used'])
-            ->setLastModified($row['last_modified']);
+            ->setLastModified($row['last_modified'])
+            ->setIsActive(isset($row['is_active']) ? (bool)$row['is_active'] : true);
         return $rubric;
     }
 //In use and tested (2/17/2026: Don)

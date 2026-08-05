@@ -244,26 +244,28 @@ class EvaluationsDao {
     }
 
     /**
-     * Checks if a given rubric is currently being used in any evaluation.
+     * Counts how many evaluations are currently using a given rubric.
+     *
+     * Callers that only care whether the rubric is in use should test the result against 0.
      *
      * @param int $rubricId the id of the rubric to check
-     * @return boolean true if the rubric is in use, false otherwise
+     * @return int the number of evaluations using the rubric, 0 if none (or on error)
      */
-    public function isRubricInUse($rubricId) {
+    public function getRubricUseCount($rubricId) {
         try {
             $sql = 'SELECT COUNT(*) as count FROM Evaluations WHERE fk_rubric_id = :rubricId';
             $params = array(
                 ':rubricId' => $rubricId
             );
             $result = $this->conn->query($sql, $params);
-            
-            if ($result && isset($result[0]['count']) && $result[0]['count'] > 0) {
-                return true;
+
+            if ($result && isset($result[0]['count'])) {
+                return (int)$result[0]['count'];
             }
-            return false;
+            return 0;
         } catch (\Exception $e) {
-            $this->logError('Failed to check if rubric is in use: ' . $e->getMessage());
-            return false;
+            $this->logError('Failed to count evaluations using rubric: ' . $e->getMessage());
+            return 0;
         }
     }
 

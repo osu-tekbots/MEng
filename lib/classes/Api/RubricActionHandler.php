@@ -2,7 +2,6 @@
 namespace Api;
 
 use DataAccess\RubricsDao;
-use DataAccess\EvaluationsDao;
 
 /**
  * Defines the logic for how to handle AJAX requests made to modify rubric information.
@@ -11,9 +10,6 @@ class RubricActionHandler extends ActionHandler {
 
     /** @var \DataAccess\RubricsDao */
     private $rubricsDao;
-
-    /** @var \DataAccess\EvaluationsDao */
-    private $evaluationsDao;
 
     /**
      * Constructs a new instance of the action handler for requests on rubric resources.
@@ -24,37 +20,49 @@ class RubricActionHandler extends ActionHandler {
     public function __construct($dbConn, $logger) {
         parent::__construct($logger);
         $this->rubricsDao = new RubricsDao($dbConn, $logger);
-        $this->evaluationsDao = new EvaluationsDao($dbConn, $logger);
     }
 
     /**
-     * Deletes a rubric and all of its child items/options.
-     * Refuses to delete rubrics that are currently in use by an evaluation.
+     * Deactivates a rubric so it can no longer be selected for new evaluations.
+     * Rubrics that are in use may still be deactivated; existing evaluations are unaffected.
      *
      * @return void
      */
-    public function handleDeleteRubric() {
+    public function handleDeactivateRubric() {
         $rubricId = $this->getFromBody('rubricId');
 
-        // Safety check: prevent deleting rubrics that are in use
-        if ($this->evaluationsDao->isRubricInUse($rubricId)) {
-            $this->respond(new Response(
-                Response::BAD_REQUEST,
-                'Cannot delete a rubric that is currently in use by an evaluation.'
-            ));
-            return;
-        }
-
-        $ok = $this->rubricsDao->deleteRubric($rubricId);
+        $ok = $this->rubricsDao->setRubricActive($rubricId, false);
         if ($ok) {
             $this->respond(new Response(
                 Response::OK,
-                'Rubric deleted successfully.'
+                'Rubric deactivated successfully.'
             ));
         } else {
             $this->respond(new Response(
                 Response::INTERNAL_SERVER_ERROR,
-                'Failed to delete rubric.'
+                'Failed to deactivate rubric.'
+            ));
+        }
+    }
+
+    /**
+     * Reactivates a previously deactivated rubric.
+     *
+     * @return void
+     */
+    public function handleReactivateRubric() {
+        $rubricId = $this->getFromBody('rubricId');
+
+        $ok = $this->rubricsDao->setRubricActive($rubricId, true);
+        if ($ok) {
+            $this->respond(new Response(
+                Response::OK,
+                'Rubric reactivated successfully.'
+            ));
+        } else {
+            $this->respond(new Response(
+                Response::INTERNAL_SERVER_ERROR,
+                'Failed to reactivate rubric.'
             ));
         }
     }
@@ -73,8 +81,12 @@ class RubricActionHandler extends ActionHandler {
         // Call the correct handler based on the action
         switch ($this->requestBody['action']) {
 
-            case 'deleteRubric':
-                $this->handleDeleteRubric();
+            case 'deactivateRubric':
+                $this->handleDeactivateRubric();
+                break;
+
+            case 'reactivateRubric':
+                $this->handleReactivateRubric();
                 break;
 
             default:
