@@ -114,7 +114,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
 
         <div class="row mb-4">
             <div class="col">
-                <h2>View Evaluations</h2>
+                <h2>Manage Evaluations</h2>
                 <p class="text-muted">View the status of all assigned evaluations.</p>
             </div>
         </div>

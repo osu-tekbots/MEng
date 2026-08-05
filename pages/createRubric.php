@@ -324,7 +324,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
         <!-- ============================================== -->
         <div class="row mb-4">
             <div class="col">
-                <h2><?php echo ($isEditMode ? 'Edit Rubric' : 'Rubric Management'); ?></h2>
+                <h2><?php echo ($isEditMode ? 'Edit Rubric' : 'Manage Rubrics'); ?></h2>
                 <p class="text-muted">Create, edit, and manage rubrics used for evaluations.</p>
             </div>
             <?php if (!$isEditMode): ?>
@@ -366,7 +366,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
                     This rubric is currently in use for an evaluation. Forms and inputs have been locked to prevent modifying historical data.
                 </div>
                 <a href="createRubric" class="btn btn-outline-secondary btn-sm ms-3">
-                    <i class="bi bi-arrow-left"></i> Back to Rubric Management
+                    <i class="bi bi-arrow-left"></i> Back to Manage Rubrics
                 </a>
             </div>
         <?php endif; ?>
@@ -595,7 +595,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
     // =============================================
     if (document.getElementById('rubricsTable')) {
         new DataTable('#rubricsTable', {
-            order: [[0, 'asc']] // Sort by Name ascending by default
+            order: [[0, 'asc'], [4, 'asc']] // Sort by Name ascending by default
         });
     }
 

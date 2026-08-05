@@ -20,7 +20,7 @@ include_once PUBLIC_FILES . '/modules/header.php';
         
         <div class="row mb-4">
             <div class="col">
-                <h2>User Management</h2>
+                <h2>Manage Users</h2>
                 <p class="text-muted">View all registered users, check their roles, and access their profiles.</p>
             </div>
         </div>
