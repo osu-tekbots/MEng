@@ -25,6 +25,15 @@ include_once PUBLIC_FILES . '/modules/header.php';
 
 // 4. Fetch User Data
 $userSelect = isset($_GET['userId']) && !empty($_GET['userId']) ? $_GET['userId'] : false;
+
+//Check if the userId from get is the same as the session variable or youre an admin 
+//Enforces permissions
+if($userSelect) {
+    if($userSelect != $_SESSION['userID'] && !$_SESSION['userIsAdmin']) {
+        $logger -> info("Permission denied: User ".$_SESSION["userID"]." Is attempting to access profile of user ".$userSelect);
+        exit();
+    }
+}
 if (!$userSelect) {
     $user = $usersDao->getUser($_SESSION['userID']);
     $userFlags = $usersDao->getUserFlags($_SESSION['userID']); 

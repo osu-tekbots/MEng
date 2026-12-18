@@ -407,8 +407,8 @@ class UsersDao {
 			$sql .= 'ORDER BY User_flags.arrangement ASC';
 
             $result = $this->conn->query($sql);
-
-            return \array_map('self::ExtractUserFlagFromRow', $result);
+// Changed 12/4/2026
+            return \array_map(self::ExtractUserFlagFromRow(...), $result);
         } catch (\Exception $e) {
             $this->logError('Failed to fetch department flags: ' . $e->getMessage());
 
@@ -433,7 +433,7 @@ class UsersDao {
             $params = array(':id' => $id);
             $result = $this->conn->query($sql, $params);
 
-            return \array_map('self::ExtractUserFlagFromRow', $result);
+            return \array_map(self::ExtractUserFlagFromRow(...), $result);
         } catch (\Exception $e) {
             $this->logError('Failed to fetch flags: ' . $e->getMessage());
 
@@ -520,7 +520,7 @@ class UsersDao {
         try {
             $sql = 'SELECT * FROM User_flags WHERE type = "Role" ORDER BY User_flags.arrangement ASC';
             $result = $this->conn->query($sql);
-            return \array_map('self::ExtractUserFlagFromRow', $result);
+            return \array_map(self::ExtractUserFlagFromRow(...), $result);
         } catch (\Exception $e) {
             $this->logError('Failed to fetch role flags: ' . $e->getMessage());
             return false;

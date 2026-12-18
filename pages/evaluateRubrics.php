@@ -33,11 +33,18 @@ $usersDao = new UsersDao($dbConn, $logger); //Need first name, last name
 $uploadsDao = new UploadsDao($dbConn, $logger);//Need upload name and upload file path
 $rubricsDao = new RubricsDao($dbConn, $logger);
 
-// Detect view-only mode (used when admin views a completed evaluation)
-$isViewMode = isset($_GET['viewMode']) && $_GET['viewMode'] === '1';
-
 // Evaluations assigned to the current reviewer
 $evaluations = $evaluationsDao->getEvaluationsByReviewerUserId($_SESSION['userID']);
+
+//Check if the user attempting to access an evaluation owns the evaluation or is admin
+//Enforces permissions
+//Requires dao loading
+/*
+Todo, unless we want to allow reviewers to access other peoples evaluations (feature not bug?)
+*/
+
+// Detect view-only mode (used when admin views a completed evaluation)
+$isViewMode = isset($_GET['viewMode']) && $_GET['viewMode'] === '1';
 
 // View-mode metadata (student / reviewer / rubric names for the info card)
 $viewStudentName  = '';

@@ -60,6 +60,10 @@ class UploadActionHandler extends ActionHandler {
         //Get url if given (optional)
         $url = isset($_POST['url']) && !empty($_POST['url']) ? $_POST['url'] : null;
 
+
+		$this->logger->info("File Error?: " . $_FILES['userUpload']['error']);
+        $this->logger->info("Max File Size?: " . ini_get('upload_max_filesize'));
+        $this->logger->info("Max Post Size?: " . ini_get('post_max_size'));
         // Get the information we need
         $fileName = $_FILES['userUpload']['name'];
         $fileSize = $_FILES['userUpload']['size'];
